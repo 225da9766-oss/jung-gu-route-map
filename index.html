@@ -452,7 +452,6 @@ function showDongInfo(d){
   const c=$('dcrumb');
   c.innerHTML=`<svg viewBox="0 0 24 24"><path fill="#2fb34a" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>서울시 <i>›</i> 중구 <i>›</i> <b class="cn">${esc(d.n)}</b><button type="button" class="cv" aria-label="동 목록">▾</button><button type="button" class="cx" aria-label="동 선택 해제">✕</button>`;
   c.querySelector('.cx').onclick=()=>clearDongSel();c.querySelector('.cv').onclick=togglePick;c.querySelector('.cn').onclick=togglePick;c.hidden=false;
-  if(!noOpen){pickOpen=true;pickSel=null;renderPick()}
   const p=$('dinfo');
   p.innerHTML=`<div class="dh"><b>${esc(d.n)}</b><span>우편번호 ${d.zs.length}개 · 구역 ${esc(d.gs.join(', ')||'-')}</span></div><div class="zs">${d.zs.map(z=>`<button data-z="${z}"><i style="background:${colorOf(zipInfo(z).g)}"></i>${z}</button>`).join('')}</div>`;
   p.querySelectorAll('button').forEach(b=>b.onclick=()=>{const z=b.dataset.z;selG=zipInfo(z).g;selZ=z;restyle();syncList();showDetail();const bb=pathBounds([z]);if(bb)focusBounds(bb,80)});
