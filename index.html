@@ -425,12 +425,8 @@ function drawDongLines(d){
   });
 }
 function drawDongHi(d){
-  drawDongLines(d);
-  const el=document.createElement('div');
-  el.innerHTML=`<div class="tc"><div class="tb dtb">동</div><div class="tx"><div class="tt">${esc(d.n)}</div><div class="tr">${ICON_TAG}<span>우편번호 ${d.zs.length}개 · 구역 ${esc(d.gs.join(', ')||'-')}</span></div></div></div>`;
-  dongTip=new kakao.maps.CustomOverlay({position:mkLL(d.c[0],d.c[1]),content:el,yAnchor:1.15,zIndex:21});dongTip.setMap(map);
+  drawDongLines(d);   // 선택한 동은 빨간 테두리만 (카드 팝업 없음)
 }
-
 let pickOpen=false,pickSel=null,noOpen=false;
 function closePick(){pickOpen=false;pickSel=null;$('dpick').hidden=true;const v=document.querySelector('#dcrumb .cv');if(v)v.textContent='▾'}
 function renderPick(){
