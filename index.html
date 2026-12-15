@@ -74,7 +74,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #dpick .pc{padding:12px 14px;border-top:1px solid #e3e6ea;background:#fff}
 #dpick .go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:3px;background:#27a93b;color:#fff;font:inherit;font-size:16px;font-weight:700;padding:14px 8px;cursor:pointer}
 #dpick .go svg{width:20px;height:20px}
-#dcrumb button.cv{background:none;color:#2fb34a;font-size:14px;width:22px}
+#dcrumb{cursor:pointer}#dcrumb button.cv{background:none;color:#2fb34a;font-size:14px;width:22px}
 #dinfo{border:1.5px solid #ff7a6b;background:#fff6f4;border-radius:12px;padding:10px 12px}
 #dinfo .dh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 #dinfo .dh b{font-size:16px;font-weight:800}#dinfo .dh span{color:var(--muted);font-size:12.5px}
@@ -199,7 +199,7 @@ function init(){
   map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
   if(!(window.matchMedia&&window.matchMedia('(max-width:899px)').matches))map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.TOPRIGHT);
   Object.keys(DATA.groups).forEach(g=>on.add(g)); on.add(NONE);
-  buildPolys(); buildLabels(); buildPanel(); fillHero(); buildDong(); updateLabelVisibility(); updateZipLabels(); loadStations();
+  buildPolys(); buildLabels(); buildPanel(); fillHero(); buildDong(); renderCrumb(null); updateLabelVisibility(); updateZipLabels(); loadStations();
   kakao.maps.event.addListener(map,'zoom_changed',updateZipLabels);
   kakao.maps.event.addListener(map,'idle',updateZipLabels);
   kakao.maps.event.addListener(map,'idle',updateDong);
@@ -417,7 +417,7 @@ function clearDongHi(){
   closePick();
   dongHi.forEach(o=>o.setMap(null));dongHi=[];
   if(dongTip){dongTip.setMap(null);dongTip=null}
-  selD=null;$('dcrumb').hidden=true;$('dinfo').hidden=true;
+  selD=null;renderCrumb(null);$('dinfo').hidden=true;
 }
 function drawDongLines(d){
   d.p.forEach(poly=>{
@@ -439,19 +439,23 @@ function renderPick(){
   if(!pickSel)pickSel=selD;
   const old=p.querySelector('.pg'),st=old?old.scrollTop:null,sel=pickSel;
   const names=DONG.map(d=>d.n).sort((a,b)=>a.localeCompare(b,'ko'));
-  p.innerHTML=`<div class="ph"><span>서울시</span><i>›</i><span>중구</span><i>›</i><span>${esc(sel||'')}</span></div><div class="pg">${names.map(n=>`<button type="button" data-n="${esc(n)}"${n===sel?' class="cur"':''}>${esc(n)}</button>`).join('')}</div><div class="pc"><button type="button" class="go"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 22s7-7 7-12.5A7 7 0 0 0 5 9.5C5 15 12 22 12 22z"/><circle cx="12" cy="9.5" r="2.6"/></svg>${esc(sel||'')} 구역 보기</button></div>`;
+  p.innerHTML=`<div class="ph"><span>서울시</span><i>›</i><span>중구</span>${sel?'<i>›</i><span>'+esc(sel)+'</span>':''}</div><div class="pg">${names.map(n=>`<button type="button" data-n="${esc(n)}"${n===sel?' class="cur"':''}>${esc(n)}</button>`).join('')}</div>${sel?'<div class="pc"><button type="button" class="go"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 22s7-7 7-12.5A7 7 0 0 0 5 9.5C5 15 12 22 12 22z"/><circle cx="12" cy="9.5" r="2.6"/></svg>'+esc(sel)+' 구역 보기</button></div>':''}`;
   const g=p.querySelector('.pg');
   g.querySelectorAll('button').forEach(b=>b.onclick=()=>{pickSel=b.dataset.n;renderPick()});
-  p.querySelector('.go').onclick=()=>{const n=pickSel;closePick();if(n===selD)return;noOpen=true;try{selectDong(n,true,true)}finally{noOpen=false}};
+  const go=p.querySelector('.go');if(go)go.onclick=()=>{const n=pickSel;closePick();if(n===selD)return;noOpen=true;try{selectDong(n,true)}finally{noOpen=false}};
   p.hidden=false;
   const v=document.querySelector('#dcrumb .cv');if(v)v.textContent='▴';
   if(st!==null)g.scrollTop=st;else{const c=g.querySelector('.cur');if(c)c.scrollIntoView({block:'center'})}
 }
 function togglePick(){pickOpen=!pickOpen;pickSel=null;renderPick()}
-function showDongInfo(d){
+function renderCrumb(d){
   const c=$('dcrumb');
-  c.innerHTML=`<svg viewBox="0 0 24 24"><path fill="#2fb34a" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>서울시 <i>›</i> 중구 <i>›</i> <b class="cn">${esc(d.n)}</b><button type="button" class="cv" aria-label="동 목록">▾</button><button type="button" class="cx" aria-label="동 선택 해제">✕</button>`;
-  c.querySelector('.cx').onclick=()=>clearDongSel();c.querySelector('.cv').onclick=togglePick;c.querySelector('.cn').onclick=togglePick;c.hidden=false;
+  c.innerHTML=`<svg viewBox="0 0 24 24"><path fill="#2fb34a" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>서울시 <i>›</i> ${d?'중구 <i>›</i> <b class="cn">'+esc(d.n)+'</b>':'<b>중구</b>'}<button type="button" class="cv" aria-label="동 목록">${pickOpen?'▴':'▾'}</button>${d?'<button type="button" class="cx" aria-label="동 선택 해제">✕</button>':''}`;
+  const x=c.querySelector('.cx');if(x)x.onclick=e=>{e.stopPropagation();clearDongSel()};
+  c.onclick=togglePick;c.hidden=false;
+}
+function showDongInfo(d){
+  renderCrumb(d);
   const p=$('dinfo');
   p.innerHTML=`<div class="dh"><b>${esc(d.n)}</b><span>우편번호 ${d.zs.length}개 · 구역 ${esc(d.gs.join(', ')||'-')}</span></div><div class="zs">${d.zs.map(z=>`<button data-z="${z}"><i style="background:${colorOf(zipInfo(z).g)}"></i>${z}</button>`).join('')}</div>`;
   p.querySelectorAll('button').forEach(b=>b.onclick=()=>{const z=b.dataset.z;selG=zipInfo(z).g;selZ=z;restyle();syncList();showDetail();const bb=pathBounds([z]);if(bb)focusBounds(bb,80)});
