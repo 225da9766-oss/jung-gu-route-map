@@ -475,27 +475,47 @@ function addrSearch(v){
   }
   if(!(window.kakao&&kakao.maps.services)){return false}
   res.innerHTML='<div class="rh"><span>주소 찾는 중…</span></div>';res.hidden=false;
-  new kakao.maps.services.Geocoder().addressSearch(v.replace(/[…]+/g,' ').trim(),(data,status)=>{
-    if(my!==addrSeq||!q.value.trim())return;
-    const items=[];
-    if(status===kakao.maps.services.Status.OK){
-      data.forEach(d=>{
-        const ra=d.road_address,lng=+d.x,lat=+d.y;
-        let z=ra&&ra.zone_no&&DATA.zips[ra.zone_no]?ra.zone_no:null;
-        if(!z)z=zipAt(lng,lat);
-        const zn=z||(ra&&ra.zone_no)||'';
-        items.push({addr:(ra&&ra.address_name)||d.address_name||(d.address&&d.address.address_name)||'',jibun:d.address&&d.address.address_name,z,zn,lng,lat});
-      });
-    }
-    renderAddrResults(items);
+  const base=v.replace(/[…]+/g,' ').trim(),svc=kakao.maps.services,gc=new svc.Geocoder(),ps=new svc.Places();
+  const tries=[];
+  if(!/(구|시)\s/.test(base+' '))tries.push('서울 중구 '+base);
+  tries.push(base);
+  const conv=(data,kw)=>data.map(d=>{
+    const ra=d.road_address,lng=+d.x,lat=+d.y;
+    let z=ra&&ra.zone_no&&DATA.zips[ra.zone_no]?ra.zone_no:null;
+    if(!z)z=zipAt(lng,lat);
+    const addr=kw?(d.road_address_name||d.address_name):((ra&&ra.address_name)||d.address_name||(d.address&&d.address.address_name)||'');
+    return {addr:(kw&&d.place_name?d.place_name+' · ':'')+addr,z,zn:z||(ra&&ra.zone_no)||'',lng,lat};
   });
+  const last=[];
+  const finish=items=>{
+    if(my!==addrSeq||!q.value.trim())return;
+    if(items.length){renderAddrResults(items,'');return}
+    // 못 찾았을 때: 카카오 검색 자체가 살아 있는지 확인용으로 시청 주소를 한 번 조회
+    gc.addressSearch('서울 중구 세종대로 110',(d2,s2)=>{
+      last.push('점검(세종대로 110):'+s2+(d2&&d2.length?'/'+d2.length+'건':''));
+      console.warn('[주소검색 진단]',last.join(' | '));
+      if(my===addrSeq&&q.value.trim())renderAddrResults([],last.join(' / '));
+    });
+  };
+  const step=i=>{
+    if(my!==addrSeq)return;
+    if(i>=tries.length){   // 주소로 못 찾으면 장소(키워드)로도 한 번 찾아본다
+      ps.keywordSearch(tries[0],(data,status)=>{last.push('키워드:'+status);finish(status===svc.Status.OK?conv(data,true).filter(x=>x.z):[])},{size:5});
+      return;
+    }
+    gc.addressSearch(tries[i],(data,status)=>{
+      last.push('주소:'+status);
+      if(status===svc.Status.OK&&data.length)finish(conv(data,false));else step(i+1);
+    },{analyze_type:'similar'});
+  };
+  step(0);
   return true;
 }
-function renderAddrResults(items){
+function renderAddrResults(items,dbg){
   res.innerHTML='';
   const h=document.createElement('div');h.className='rh';
   h.innerHTML=`<span>${items.length?`주소 ${items.length}건`:'주소를 찾지 못했어요'}</span>`;res.appendChild(h);
-  if(!items.length){const m=document.createElement('div');m.className='rh';m.style.display='block';m.style.lineHeight='1.5';m.textContent='도로명 + 건물번호(예: 다산로 32) 또는 동 + 번지로 입력해 보세요.';res.appendChild(m)}
+  if(!items.length){const m=document.createElement('div');m.className='rh';m.style.display='block';m.style.lineHeight='1.5';m.textContent='도로명 + 건물번호(예: 다산로 32) 또는 동 + 번지로 입력해 보세요.';res.appendChild(m);if(dbg){const e=document.createElement('div');e.className='rh';e.style.cssText='display:block;font-size:11px;opacity:.7';e.textContent='응답: '+dbg;res.appendChild(e);if(/null|ERROR/.test(dbg)){const k=document.createElement('div');k.className='rh';k.style.cssText='display:block;line-height:1.5;color:#b42318';k.innerHTML='카카오가 응답하지 않았어요. 카카오 개발자 콘솔 → 내 애플리케이션 → 제품 설정 → <b>카카오맵 → 사용 설정 ON</b>을 확인해 주세요.';res.appendChild(k)}}}
   items.slice(0,15).forEach(it=>{
     const i=it.z?zipInfo(it.z):null,b=document.createElement('button');
     const chip=i?`<span class="chip" style="background:${colorOf(i.g)};width:26px;height:26px;line-height:26px;font-size:15px">${i.g===NONE?'?':esc(i.g)}</span>`:'<span class="chip" style="background:#9aa3af;width:26px;height:26px;line-height:26px;font-size:15px">–</span>';
