@@ -449,11 +449,80 @@ function parseQuery(v){
   }
   return zs;
 }
-function resetSearch(){q.value='';qx.hidden=true;res.hidden=true;searchSet=null}
+
+/* ===== 주소 검색 (도로명·지번 → 우편번호/구역) ===== */
+let addrTimer=0,addrSeq=0,addrOv=null,ringMap=null;
+function ringOf(z){
+  if(!ringMap){ringMap={};DATA.geo.forEach(o=>{ringMap[o.z]=o.r[0]})}
+  return ringMap[z];
+}
+function pipLL(lng,lat,r){let c=false;for(let a=0,b=r.length-1;a<r.length;b=a++){const x1=r[a][0],y1=r[a][1],x2=r[b][0],y2=r[b][1];if((y1>lat)!==(y2>lat)&&lng<(x2-x1)*(lat-y1)/(y2-y1)+x1)c=!c}return c}
+function zipAt(lng,lat){for(const z in DATA.zips){const r=ringOf(z);if(r&&pipLL(lng,lat,r))return z}return null}
+function addrKind(v){
+  const toks=v.replace(/[…]+/g,' ').trim().split(/\s+/);
+  let ri=-1;toks.forEach((t,i)=>{if(/[가-힣0-9](로|길)$/.test(t))ri=i});
+  if(ri>=0){return /^\d+(-\d+)?(번지|호)?$/.test(toks[ri+1]||'')?'road':'roadonly'}
+  const L=toks[toks.length-1],P=toks[toks.length-2]||'';
+  return toks.length>=2&&/^\d+(-\d+)?(번지)?$/.test(L)&&!/^\d{5}$/.test(L)&&/[가-힣](동|가|리)$/.test(P)?'jibun':null;
+}
+function clearAddrPin(){if(addrOv){addrOv.setMap(null);addrOv=null}}
+function addrSearch(v){
+  const kind=addrKind(v),my=++addrSeq;
+  if(!kind)return false;
+  if(kind==='roadonly'){
+    res.innerHTML='<div class="rh"><span>도로명만으로는 구역을 알 수 없어요</span></div><div class="rh" style="display:block;line-height:1.5">같은 길이 여러 구역에 걸쳐 있어요.<br><b>건물번호까지</b> 입력해 주세요. 예) 다산로 32</div>';
+    res.hidden=false;return true;
+  }
+  if(!(window.kakao&&kakao.maps.services)){return false}
+  res.innerHTML='<div class="rh"><span>주소 찾는 중…</span></div>';res.hidden=false;
+  new kakao.maps.services.Geocoder().addressSearch(v.replace(/[…]+/g,' ').trim(),(data,status)=>{
+    if(my!==addrSeq||!q.value.trim())return;
+    const items=[];
+    if(status===kakao.maps.services.Status.OK){
+      data.forEach(d=>{
+        const ra=d.road_address,lng=+d.x,lat=+d.y;
+        let z=ra&&ra.zone_no&&DATA.zips[ra.zone_no]?ra.zone_no:null;
+        if(!z)z=zipAt(lng,lat);
+        const zn=z||(ra&&ra.zone_no)||'';
+        items.push({addr:(ra&&ra.address_name)||d.address_name||(d.address&&d.address.address_name)||'',jibun:d.address&&d.address.address_name,z,zn,lng,lat});
+      });
+    }
+    renderAddrResults(items);
+  });
+  return true;
+}
+function renderAddrResults(items){
+  res.innerHTML='';
+  const h=document.createElement('div');h.className='rh';
+  h.innerHTML=`<span>${items.length?`주소 ${items.length}건`:'주소를 찾지 못했어요'}</span>`;res.appendChild(h);
+  if(!items.length){const m=document.createElement('div');m.className='rh';m.style.display='block';m.style.lineHeight='1.5';m.textContent='도로명 + 건물번호(예: 다산로 32) 또는 동 + 번지로 입력해 보세요.';res.appendChild(m)}
+  items.slice(0,15).forEach(it=>{
+    const i=it.z?zipInfo(it.z):null,b=document.createElement('button');
+    const chip=i?`<span class="chip" style="background:${colorOf(i.g)};width:26px;height:26px;line-height:26px;font-size:15px">${i.g===NONE?'?':esc(i.g)}</span>`:'<span class="chip" style="background:#9aa3af;width:26px;height:26px;line-height:26px;font-size:15px">–</span>';
+    const tail=i?(i.g===NONE?'구역 미배정':`구역 ${esc(i.g)}`):'중구 구역표에 없는 주소';
+    b.innerHTML=`${chip}<span><b>${esc(it.zn||'우편번호 없음')}</b> <small>${esc(tail)}</small><br><small>${esc(it.addr)}</small></span>`;
+    b.onclick=()=>{
+      res.hidden=true;clearAddrPin();
+      const ll=new kakao.maps.LatLng(it.lat,it.lng),el=document.createElement('div');el.innerHTML=ICON_PIN.replace('width="11" height="11"','width="30" height="30"');el.style.cssText='transform:translateY(-4px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));pointer-events:none';
+      addrOv=new kakao.maps.CustomOverlay({position:ll,content:el,yAnchor:1,zIndex:9});addrOv.setMap(map);
+      if(it.z){on.add(zipInfo(it.z).g);searchSet=new Set([it.z]);pickZip(it.z)}
+      map.setCenter(ll);if(map.getLevel()>4)map.setLevel(3);
+    };
+    res.appendChild(b);
+  });
+  res.hidden=false;
+}
+function resetSearch(){q.value='';qx.hidden=true;res.hidden=true;searchSet=null;clearTimeout(addrTimer);addrSeq++;clearAddrPin()}
 function fitMatches(){if(!searchSet||!searchSet.size)return;const b=pathBounds([...searchSet]);if(b)focusBounds(b,60,true);res.hidden=true}
 function runSearch(){
-  const v=q.value.trim();qx.hidden=!q.value;
+  const v=q.value.trim();qx.hidden=!q.value;clearTimeout(addrTimer);addrSeq++;clearAddrPin();
   if(!v){searchSet=null;res.hidden=true;selZ=null;restyle();syncList();return}
+  const kind=addrKind(v);
+  if(kind){   // 주소로 보이면 지오코딩으로 찾는다
+    searchSet=null;selG=null;selZ=null;restyle();syncList();showDetail();
+    if(kind==='roadonly')addrSearch(v);else addrTimer=setTimeout(()=>addrSearch(v),450);
+    return;
+  }
   const zs=parseQuery(v);
   searchSet=zs;selG=null;selZ=null;
   zs.forEach(z=>on.add(zipInfo(z).g));   // 꺼 둔 구역도 결과가 보이게 켠다
