@@ -404,10 +404,13 @@ function clearDongHi(){
   if(dongTip){dongTip.setMap(null);dongTip=null}
   selD=null;$('dcrumb').hidden=true;$('dinfo').hidden=true;
 }
-function drawDongHi(d){
+function drawDongLines(d){
   d.p.forEach(poly=>{
         poly.forEach(r=>{const l=new kakao.maps.Polyline({path:r.map(c=>mkLL(c[1],c[0])),strokeWeight:4,strokeColor:'#ff3b30',strokeOpacity:1,zIndex:9});l.setMap(map);dongHi.push(l)});
   });
+}
+function drawDongHi(d){
+  drawDongLines(d);
   const el=document.createElement('div');
   el.innerHTML=`<div class="tc"><div class="tb dtb">동</div><div class="tx"><div class="tt">${esc(d.n)}</div><div class="tr">${ICON_TAG}<span>우편번호 ${d.zs.length}개 · 구역 ${esc(d.gs.join(', ')||'-')}</span></div></div></div>`;
   dongTip=new kakao.maps.CustomOverlay({position:mkLL(d.c[0],d.c[1]),content:el,yAnchor:1.15,zIndex:21});dongTip.setMap(map);
@@ -633,6 +636,7 @@ function runSearch(){
   searchSet=zs;selG=null;selZ=null;
   zs.forEach(z=>on.add(zipInfo(z).g));   // 꺼 둔 구역도 결과가 보이게 켠다
   restyle();syncList();showDetail();
+  dongRows(v).forEach(drawDongLines);   // 동 이름으로 검색하면 그 동 경계를 빨간 테두리로
   renderResults(zs);
 }
 function renderResults(zs){
