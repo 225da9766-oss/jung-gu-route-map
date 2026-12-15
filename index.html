@@ -152,7 +152,6 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button class="btn on" id="bLab"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>구역</span></button>
       <button class="btn" id="bZip"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>우편번호</span></button>
       <button class="btn on" id="bDong"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>동이름</span></button>
-      <button class="btn on" id="bLine"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>동경계</span></button>
       <button class="btn on" id="bSub"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l2-4M15 21l-2-4"/></svg><span>지하철</span></button>
     </div>
     <div id="dinfo" hidden></div>
@@ -168,6 +167,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const NONE='-',NONE_COL='#9e9e9e';
 const ICON_PIN='<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path fill="#ff5a5f" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
 const ICON_TAG='<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path fill="#f5b50a" d="M21.4 11.6l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 .6 1.4l9 9a2 2 0 0 0 2.8 0l7-7a2 2 0 0 0 0-2.8zM6.5 8A1.5 1.5 0 1 1 8 6.5 1.5 1.5 0 0 1 6.5 8z"/></svg>';
+let hoverT=0,hovRec=null;
 let map,polys=[],gOv={},zOv={},on=new Set(),selG=null,selZ=null,showLab=true,showZip=false,fixZoom=true,tipOv=null,searchSet=null;
 
 function colorOf(g){return g===NONE?NONE_COL:DATA.groups[g].c}
@@ -185,7 +185,7 @@ function init(){
   map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
   if(!(window.matchMedia&&window.matchMedia('(max-width:899px)').matches))map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.TOPRIGHT);
   Object.keys(DATA.groups).forEach(g=>on.add(g)); on.add(NONE);
-  buildPolys(); buildLabels(); buildPanel(); fillHero(); buildDong(); buildDongLayer(); updateLabelVisibility(); updateZipLabels(); loadStations();
+  buildPolys(); buildLabels(); buildPanel(); fillHero(); buildDong(); updateLabelVisibility(); updateZipLabels(); loadStations();
   kakao.maps.event.addListener(map,'zoom_changed',updateZipLabels);
   kakao.maps.event.addListener(map,'idle',updateZipLabels);
   kakao.maps.event.addListener(map,'idle',updateDong);
@@ -221,9 +221,21 @@ function buildPolys(){
       poly.setMap(map);
       const rec={poly,z,g};polys.push(rec);
       kakao.maps.event.addListener(poly,'click',()=>pickZip(z));
-      kakao.maps.event.addListener(poly,'mouseover',e=>{if(on.has(g)){poly.setOptions({fillOpacity:.65});showTip(z,e.latLng)}});
-      kakao.maps.event.addListener(poly,'mousemove',e=>{if(on.has(g))tipOv.setPosition(e.latLng)});
-      kakao.maps.event.addListener(poly,'mouseout',()=>{style(rec);tipOv.setMap(null)});
+      // 마우스 오버: 폴리곤을 다시 그리면 mouseout→mouseover가 반복되어 깜빡이므로,
+      // 같은 폴리곤 위에 있는 동안은 한 번만 강조하고 mouseout은 잠깐 늦춰서 처리한다.
+      kakao.maps.event.addListener(poly,'mouseover',e=>{
+        if(!on.has(g))return;
+        clearTimeout(hoverT);
+        if(hovRec!==rec){
+          if(hovRec)style(hovRec);
+          hovRec=rec;poly.setOptions({fillOpacity:.65});showTip(z,e.latLng);
+        }
+      });
+      kakao.maps.event.addListener(poly,'mousemove',e=>{if(on.has(g)&&hovRec===rec)tipOv.setPosition(e.latLng)});
+      kakao.maps.event.addListener(poly,'mouseout',()=>{
+        clearTimeout(hoverT);
+        hoverT=setTimeout(()=>{if(hovRec===rec){hovRec=null;style(rec);tipOv.setMap(null)}},120);
+      });
     }
   }
   restyle();
@@ -246,7 +258,7 @@ function style(rec){
     zIndex: isZ?5 : selG===g?3 : 1
   });
 }
-function restyle(){if(tipOv)tipOv.setMap(null);polys.forEach(style);updateLabelVisibility();updateZipLabels();syncBtns()}
+function restyle(){clearTimeout(hoverT);hovRec=null;if(tipOv)tipOv.setMap(null);polys.forEach(style);updateLabelVisibility();updateZipLabels();syncBtns()}
 // 모두선택 버튼: 모든 구역이 켜져 있으면 파랗게 표시
 function syncBtns(){
   const allOn=Object.keys(DATA.groups).every(g=>on.has(g))&&on.has(NONE);
@@ -378,7 +390,7 @@ function fillHero(){
 
 /* ===== 법정동 경계 · 동 선택 ===== */
 const mkLL=(a,b)=>new kakao.maps.LatLng(a,b);
-let showDongLine=true,dongLines=[],selD=null,dongHi=[],dongTip=null;
+let showDongLine=false,dongLines=[],selD=null,dongHi=[],dongTip=null;
 const DONGMAP={};DONG.forEach(d=>{DONGMAP[d.n]=d});
 function buildDongLayer(){
   DONG.forEach(d=>d.p.forEach(poly=>poly.forEach(ring=>{
@@ -394,8 +406,7 @@ function clearDongHi(){
 }
 function drawDongHi(d){
   d.p.forEach(poly=>{
-    const f=new kakao.maps.Polygon({path:poly.map(r=>r.map(c=>mkLL(c[1],c[0]))),strokeWeight:0,strokeOpacity:0,fillColor:'#ff5a4d',fillOpacity:.16,zIndex:0});f.setMap(map);dongHi.push(f);
-    poly.forEach(r=>{const l=new kakao.maps.Polyline({path:r.map(c=>mkLL(c[1],c[0])),strokeWeight:6,strokeColor:'#ff5a4d',strokeOpacity:.95,zIndex:9});l.setMap(map);dongHi.push(l)});
+        poly.forEach(r=>{const l=new kakao.maps.Polyline({path:r.map(c=>mkLL(c[1],c[0])),strokeWeight:4,strokeColor:'#ff3b30',strokeOpacity:1,zIndex:9});l.setMap(map);dongHi.push(l)});
   });
   const el=document.createElement('div');
   el.innerHTML=`<div class="tc"><div class="tb dtb">동</div><div class="tx"><div class="tt">${esc(d.n)}</div><div class="tr">${ICON_TAG}<span>우편번호 ${d.zs.length}개 · 구역 ${esc(d.gs.join(', ')||'-')}</span></div></div></div>`;
@@ -665,7 +676,7 @@ $('bAll').onclick=()=>{
 $('bLock').onclick=function(){fixZoom=!fixZoom;this.classList.toggle('on',fixZoom);this.querySelector('svg').innerHTML=fixZoom?'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>':'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>'};
 $('bLab').onclick=function(){showLab=!showLab;this.classList.toggle('on',showLab);updateLabelVisibility()};
 $('bDong').onclick=function(){showDong=!showDong;this.classList.toggle('on',showDong);updateDong()};
-$('bLine').onclick=function(){showDongLine=!showDongLine;this.classList.toggle('on',showDongLine);updateDongLines()};
+
 $('bSub').onclick=function(){showSub=!showSub;this.classList.toggle('on',showSub);updateSub()};
 $('bZip').onclick=function(){showZip=!showZip;this.classList.toggle('on',showZip);updateZipLabels()};
 window.addEventListener('load',init);
