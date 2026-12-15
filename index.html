@@ -95,15 +95,22 @@ button{font:inherit;color:inherit;cursor:pointer}
 .zl{font:700 11px/1 sans-serif;color:#222;background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.25);border-radius:6px;padding:2px 4px;pointer-events:none;white-space:nowrap}
 #err{position:fixed;left:var(--pw);right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:4;color:var(--muted);text-align:center;padding:20px}
 @media (max-width:899px){
-  :root{--pw:0px}
-  #map{left:0;bottom:46vh}
-  #panel{top:auto;left:0;right:0;width:auto;height:46vh;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.18);overflow:hidden;transition:height .25s}
-  .shint,#kpi{display:none}
-  .hero{padding-top:12px}
-  body.pc #panel{height:104px}
-  body.pc #map{bottom:104px}
-  #grab{display:flex;flex:none;justify-content:center;align-items:center;height:20px;cursor:pointer;background:#081538;-webkit-tap-highlight-color:transparent}
-  #grab i{width:40px;height:4px;border-radius:2px;background:rgba(255,255,255,.55)}
+  :root{--pw:0px;--si:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c64f2' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E")}
+  #map{left:0;bottom:0}
+  #panel{display:contents}
+  /* 위: 떠 있는 검색창 */
+  #head{position:fixed;z-index:8;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;padding:0;border:0;background:none}
+  .hero,.shint,#kpi{display:none}
+  #sbox{position:relative;gap:0}
+  #q{height:48px;border:0;border-radius:24px;background:#fff var(--si) no-repeat 16px center/20px;padding:0 48px 0 46px;box-shadow:0 2px 12px rgba(0,0,0,.28)}
+  #q:focus{background:#fff var(--si) no-repeat 16px center/20px;box-shadow:0 2px 14px rgba(28,100,242,.45)}
+  #qx{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:50%;background:#eef0f3;font-size:15px}
+  #res{left:0;right:0;top:calc(100% + 8px)}
+  /* 아래: 선택 박스 시트 */
+  #body{position:fixed;z-index:7;left:0;right:0;bottom:0;height:46vh;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.22);padding:0 14px calc(14px + env(safe-area-inset-bottom));overflow:auto;transition:height .25s}
+  body.pc #body{height:calc(128px + env(safe-area-inset-bottom));overflow:hidden}
+  #grab{display:flex;justify-content:center;align-items:center;height:26px;margin:0 -14px;cursor:pointer;position:sticky;top:0;z-index:2;background:#fff;border-radius:18px 18px 0 0;-webkit-tap-highlight-color:transparent}
+  #grab i{width:40px;height:4px;border-radius:2px;background:#cfd4db}
   #err{left:0}
 }
 </style>
@@ -112,7 +119,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="map"></div>
 <div id="err" hidden>카카오맵을 불러오지 못했어요.<br>앱키의 허용 도메인(Web 플랫폼 등록)을 확인해 주세요.</div>
 <aside id="panel" aria-label="구역 정보">
-  <div id="grab" hidden><i></i></div>
   <div id="head">
     <div class="hero"><div class="ht"><div class="hb"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7.5-6.4 7.5-12A7.5 7.5 0 0 0 4.5 10c0 5.6 7.5 12 7.5 12z"/><path d="M9 9.5l3-1.7 3 1.7v3.3l-3 1.7-3-1.7z"/><path d="M9 9.5l3 1.7 3-1.7M12 11.2v3.3" stroke-width="1.5"/></svg></div><div><h1>중구 <em>당일배송</em> 구역</h1></div></div>
       <div class="hbar" id="hbar"></div></div>
@@ -121,6 +127,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="res" hidden></div>
   </div>
   <div id="body">
+    <div id="grab" hidden><i></i></div>
     <div id="kpi"></div>
     <div class="row2">
       <button class="btn on" id="bLock"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>배율고정</span></button>
@@ -156,7 +163,7 @@ function init(){
   }
   map=new kakao.maps.Map($('map'),{center:new kakao.maps.LatLng(DATA.center[0],DATA.center[1]),level:6});
   map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
-  map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.TOPRIGHT);
+  if(!(window.matchMedia&&window.matchMedia('(max-width:899px)').matches))map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.TOPRIGHT);
   Object.keys(DATA.groups).forEach(g=>on.add(g)); on.add(NONE);
   buildPolys(); buildLabels(); buildPanel(); fillHero(); buildDong(); updateLabelVisibility(); updateZipLabels(); loadStations();
   kakao.maps.event.addListener(map,'zoom_changed',updateZipLabels);
@@ -168,7 +175,8 @@ function init(){
   window.addEventListener('resize',relayoutSoon);
 }
 const mq=window.matchMedia?window.matchMedia('(max-width:899px)'):{matches:false,addEventListener(){}};
-function setupGrab(){const g=$('grab');g.hidden=!mq.matches;if(!mq.matches)document.body.classList.remove('pc')}
+let grabInit=false;
+function setupGrab(){const g=$('grab');g.hidden=!mq.matches;if(!mq.matches)document.body.classList.remove('pc');else if(!grabInit)document.body.classList.add('pc');grabInit=true}
 $('grab').onclick=()=>{document.body.classList.toggle('pc');setTimeout(()=>{map&&map.relayout()},300)};
 mq.addEventListener?mq.addEventListener('change',setupGrab):mq.addListener(setupGrab);setupGrab();
 function relayoutSoon(){setTimeout(()=>{map.relayout()},50)}
@@ -387,7 +395,9 @@ function focusBounds(b,pad,force){
   if(fixZoom&&!force)return;
   map.setBounds(b,pad,pad,pad,pad);
 }
-function fitAll(){const b=new kakao.maps.LatLngBounds();polys.forEach(r=>r.poly.getPath().forEach(p=>b.extend(p)));map.setBounds(b,40,40,40,40)}
+function fitAll(){const b=new kakao.maps.LatLngBounds();polys.forEach(r=>r.poly.getPath().forEach(p=>b.extend(p)));
+  const m=window.matchMedia&&window.matchMedia('(max-width:899px)').matches;
+  if(m){const sh=Math.round($('body').getBoundingClientRect().height);map.setBounds(b,70,16,sh+16,16)}else map.setBounds(b,40,40,40,40)}
 
 function pickGroup(g,fit){
   if(searchSet)resetSearch();
