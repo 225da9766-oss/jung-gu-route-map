@@ -15,7 +15,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 #map{position:fixed;left:var(--pw);top:0;right:0;bottom:0}
 #panel{position:fixed;left:0;top:0;bottom:0;width:var(--pw);background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:5}
 #head{padding:0 14px 10px;border-bottom:1px solid var(--line);position:relative}
-#kpi{display:none}
 #head p{margin:0 0 10px;color:var(--muted);font-size:12.5px}
 .hero{margin:0 -14px 12px;padding:16px 14px 0;color:#fff;position:relative;overflow:hidden;
  background:radial-gradient(circle at 88% 8%,rgba(120,170,255,.55) 0,rgba(120,170,255,0) 42%),radial-gradient(circle at 0% 110%,rgba(80,120,255,.35) 0,rgba(80,120,255,0) 50%),linear-gradient(145deg,#081538 0%,#10267a 48%,#1d56e6 100%)}
@@ -97,8 +96,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 #err{position:fixed;left:var(--pw);right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:4;color:var(--muted);text-align:center;padding:20px}
 @media (max-width:899px){
   :root{--pw:0px}
-  #map{left:0}
-  #panel{top:auto;left:0;right:0;width:auto;height:46vh;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.18)}
+  #map{left:0;bottom:46vh}
+  #panel{top:auto;left:0;right:0;width:auto;height:46vh;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.18);overflow:hidden;transition:height .25s}
+  .shint,#kpi{display:none}
+  .hero{padding-top:12px}
+  body.pc #panel{height:104px}
+  body.pc #map{bottom:104px}
+  #grab{display:flex;flex:none;justify-content:center;align-items:center;height:20px;cursor:pointer;background:#081538;-webkit-tap-highlight-color:transparent}
+  #grab i{width:40px;height:4px;border-radius:2px;background:rgba(255,255,255,.55)}
   #err{left:0}
 }
 </style>
@@ -107,6 +112,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="map"></div>
 <div id="err" hidden>카카오맵을 불러오지 못했어요.<br>앱키의 허용 도메인(Web 플랫폼 등록)을 확인해 주세요.</div>
 <aside id="panel" aria-label="구역 정보">
+  <div id="grab" hidden><i></i></div>
   <div id="head">
     <div class="hero"><div class="ht"><div class="hb"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7.5-6.4 7.5-12A7.5 7.5 0 0 0 4.5 10c0 5.6 7.5 12 7.5 12z"/><path d="M9 9.5l3-1.7 3 1.7v3.3l-3 1.7-3-1.7z"/><path d="M9 9.5l3 1.7 3-1.7M12 11.2v3.3" stroke-width="1.5"/></svg></div><div><h1>중구 <em>당일배송</em> 구역</h1></div></div>
       <div class="hbar" id="hbar"></div></div>
@@ -156,10 +162,15 @@ function init(){
   kakao.maps.event.addListener(map,'zoom_changed',updateZipLabels);
   kakao.maps.event.addListener(map,'idle',updateZipLabels);
   kakao.maps.event.addListener(map,'idle',updateDong);
+  kakao.maps.event.addListener(map,'zoom_changed',updateSub);
   fitAll();
   relayoutSoon();
   window.addEventListener('resize',relayoutSoon);
 }
+const mq=window.matchMedia?window.matchMedia('(max-width:899px)'):{matches:false,addEventListener(){}};
+function setupGrab(){const g=$('grab');g.hidden=!mq.matches;if(!mq.matches)document.body.classList.remove('pc')}
+$('grab').onclick=()=>{document.body.classList.toggle('pc');setTimeout(()=>{map&&map.relayout()},300)};
+mq.addEventListener?mq.addEventListener('change',setupGrab):mq.addListener(setupGrab);setupGrab();
 function relayoutSoon(){setTimeout(()=>{map.relayout()},50)}
 
 function buildPolys(){
@@ -329,7 +340,7 @@ function buildStations(st){
   });
   updateSub();
 }
-function updateSub(){subOv.forEach(o=>o.setMap(showSub?map:null))}
+function updateSub(){const v=showSub&&map.getLevel()<=6;subOv.forEach(o=>o.setMap(v?map:null))}
 
 function fillHero(){
   const gs=Object.keys(DATA.groups);
