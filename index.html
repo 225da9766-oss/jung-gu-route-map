@@ -12,6 +12,10 @@
 :root{--bg:#f6f7f9;--panel:#fff;--ink:#1d232b;--muted:#6a7380;--line:#e3e5e8;--acc:#1c64f2;--pw:360px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+/* 지도 위 글자가 클릭·더블클릭·드래그할 때 파랗게 선택(블록)되지 않도록 */
+#map,#map *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,.gl,.dl,.sl{-webkit-user-select:none;user-select:none}
+input{-webkit-user-select:text;user-select:text}
 html,body{margin:0;height:100%;overflow:hidden}
 :root{--ff:"Nanum Gothic","나눔고딕","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
 body{font:400 14px/1.45 var(--ff);color:var(--ink);background:var(--bg)}
@@ -478,7 +482,7 @@ function selectDong(n,fit,force){
   const d=DONGMAP[n];if(!d)return;
   if(selD===n){clearDongSel();return}
   clearDongHi();selD=n;selG=null;selZ=null;
-  searchSet=new Set(d.zs);d.zs.forEach(z=>on.add(zipInfo(z).g));
+  searchSet=null;d.zs.forEach(z=>on.add(zipInfo(z).g));   // 주변 우편번호는 그대로 보이게(걸러내지 않음)
   q.value=n;qx.hidden=false;res.hidden=true;
   restyle();syncList();showDetail();drawDongHi(d);showDongInfo(d);
   if(fit){const b=new kakao.maps.LatLngBounds();d.p.forEach(poly=>poly[0].forEach(c=>b.extend(mkLL(c[1],c[0]))));focusBounds(b,80,force)}
