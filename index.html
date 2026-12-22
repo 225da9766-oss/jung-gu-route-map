@@ -202,6 +202,8 @@ function init(){
   }
   map=new kakao.maps.Map($('map'),{center:new kakao.maps.LatLng(DATA.center[0],DATA.center[1]),level:6});
   map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
+  kakao.maps.event.addListener(map,'rightclick',()=>rightClear());
+  $('map').addEventListener('contextmenu',e=>e.preventDefault());   // 브라우저 기본 우클릭 메뉴 대신 선택 해제
   if(!(window.matchMedia&&window.matchMedia('(max-width:899px)').matches))map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.TOPRIGHT);
   Object.keys(DATA.groups).forEach(g=>on.add(g)); on.add(NONE);
   buildPolys(); buildLabels(); buildPanel(); fillHero(); buildDong(); renderCrumb(null); updateLabelVisibility(); updateZipLabels(); loadStations();
@@ -220,6 +222,11 @@ $('grab').onclick=()=>{document.body.classList.toggle('pc');setTimeout(()=>{map&
 mq.addEventListener?mq.addEventListener('change',setupGrab):mq.addListener(setupGrab);setupGrab();
 function relayoutSoon(){setTimeout(()=>{map.relayout()},50)}
 
+// 마우스 오른쪽 버튼: 지도에서 선택한 구역/우편번호(없으면 동 선택)를 해제
+function rightClear(){
+  if(selG||selZ){selG=null;selZ=null;restyle();syncList();showDetail();return}
+  if(selD)clearDongSel();
+}
 function buildPolys(){
   // 마우스 오버 말풍선(동 이름)
   const tip=document.createElement('div');tip.className='tip';
@@ -240,6 +247,7 @@ function buildPolys(){
       poly.setMap(map);
       const rec={poly,z,g};polys.push(rec);
       kakao.maps.event.addListener(poly,'click',()=>pickZip(z));
+      kakao.maps.event.addListener(poly,'rightclick',()=>rightClear());
       // 마우스 오버: 폴리곤을 다시 그리면 mouseout→mouseover가 반복되어 깜빡이므로,
       // 같은 폴리곤 위에 있는 동안은 한 번만 강조하고 mouseout은 잠깐 늦춰서 처리한다.
       kakao.maps.event.addListener(poly,'mouseover',e=>{
